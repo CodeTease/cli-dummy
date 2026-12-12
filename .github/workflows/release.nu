@@ -39,7 +39,4 @@ def run_publish [] {
 
     # 3. Crate Publish (crates.io & Cloudsmith Cargo)
     registries crates publish $config
-
-    # 4. Homebrew Tap & Scoop Bucket Publish
-    registries homebrew publish $config
 }
