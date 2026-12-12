@@ -20,13 +20,40 @@ if not ("metadata" in $config) {
 
 let bin = (try { $config.metadata.bin } catch { "" })
 let version = (try { $config.metadata.version } catch { "" })
+let toolchain = (try { $config.metadata.toolchain } catch { "" })
 
 if ($bin | is-empty) or ($version | is-empty) {
     print "Error: 'metadata.bin' or 'metadata.version' is missing or empty in release.toml"
     exit 1
 }
 
-print $"Validated metadata: bin=($bin), version=($version)"
+if ($toolchain | is-empty) {
+    print "Error: 'metadata.toolchain' is missing or empty in release.toml"
+    exit 1
+}
+
+print $"Validated metadata: bin=($bin), version=($version), toolchain=($toolchain)"
+
+# Validate Cargo.toml matches the release configuration
+if ("Cargo.toml" | path exists) {
+    let cargo = (open Cargo.toml)
+    let cargo_name = (try { $cargo.package.name } catch { "" })
+    let cargo_version = (try { $cargo.package.version } catch { "" })
+
+    if $cargo_version != $version {
+        print $"Error: Cargo.toml version ($cargo_version) does not match release.toml version ($version)"
+        exit 1
+    }
+
+    if $cargo_name != $bin {
+        print $"Error: Cargo.toml package name ($cargo_name) does not match release.toml metadata.bin ($bin)"
+        exit 1
+    }
+
+    print "Validated Cargo.toml metadata."
+} else {
+    print "Warning: Cargo.toml not found; skipping Cargo metadata validation."
+}
 
 # Validate Git Tag (if running in GitHub Actions and it's a tag push)
 let github_ref = ($env.GITHUB_REF? | default "")
@@ -199,6 +226,17 @@ if not ("targets" in $config) {
 }
 
 let target_config = $config.targets
+
+let known_targets = ($all_targets | get target)
+let target_keys = (try { $target_config | columns } catch { [] })
+let unknown_targets = ($target_keys | where {|it| $it not-in $known_targets })
+
+if ($unknown_targets | is-not-empty) {
+    print $"Error: Unknown targets in release.toml: ($unknown_targets | str join ', ')"
+    exit 1
+}
+
+print "Validated target configuration."
 
 let active_targets = ($all_targets | where {|it| 
     # Check if target is explicitly enabled in release.toml
