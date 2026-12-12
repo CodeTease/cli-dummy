@@ -198,7 +198,9 @@ jobs:
         --pattern '*'
         --dir release
     - name: Create Checksums
-      run: cd release && shasum -a 256 * > ../SHA256SUMS
+      run: |
+        rm -f release/SHA256SUMS
+        cd release && shasum -a 256 * > ../SHA256SUMS
     - name: Publish Checksums
       uses: softprops/action-gh-release@v2.0.5
       with:
