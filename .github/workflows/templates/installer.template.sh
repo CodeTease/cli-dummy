@@ -9,7 +9,11 @@ INSTALL_PATH="{{path}}"
 echo "Installing $BIN_NAME v$VERSION..."
 
 # Expand tilde if present
-_PATH="${INSTALL_PATH/#\~/$HOME}"
+case "$INSTALL_PATH" in
+    "~") _PATH="$HOME" ;;
+    "~/"*) _PATH="$HOME/${INSTALL_PATH#??}" ;;
+    *) _PATH="$INSTALL_PATH" ;;
+esac
 mkdir -p "$_PATH"
 
 OS=$(uname -s | tr '[:upper:]' '[:lower:]')
