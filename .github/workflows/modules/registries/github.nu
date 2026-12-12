@@ -41,7 +41,7 @@ export def publish [config: record] {
 
         if $has_cloudsmith {
             if ($env.CLOUDSMITH_API_KEY? | is-not-empty) {
-                let cloudsmith_docker_username = ($config.docker.cloudsmith_docker_username | default "")
+                let cloudsmith_docker_username = (try { $config.docker.cloudsmith_docker_username } catch { "" })
                 print "Logging into docker.cloudsmith.io..."
                 $env.CLOUDSMITH_API_KEY | docker login docker.cloudsmith.io -u $cloudsmith_docker_username --password-stdin
             } else {
@@ -244,7 +244,7 @@ export def publish [config: record] {
             }
         }
 
-        if ($dist | path join $docs_file | path exists) {
+        if ($docs_path != "" and ($dist | path join $docs_file | path exists)) {
             let github_repo = ($env.GITHUB_REPOSITORY? | default "OWNER/REPO")
             $notes_lines = ($notes_lines | append $"To install via package managers \(APT, RPM, APK, NuGet\), please download [($docs_file)]\(https://github.com/($github_repo)/releases/download/($tag_name)/($docs_file)\) to view the instructions.")
             $notes_lines = ($notes_lines | append "")

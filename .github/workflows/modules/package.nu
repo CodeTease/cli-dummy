@@ -20,7 +20,10 @@ export def create-archive [config: record] {
     mkdir $dist
 
     # Clean up build artifacts
-    rm -rf ...(glob $"target/($target)/release/*.d")
+    let dep_files = (glob $"target/($target)/release/*.d")
+    if not ($dep_files | is-empty) {
+        rm -rf ...$dep_files
+    }
 
     print $"(char nl)Copying release files..."
     hr-line
