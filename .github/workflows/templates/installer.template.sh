@@ -21,19 +21,70 @@ ARCH=$(uname -m)
 
 TARGET=""
 if [ "$OS" = "linux" ]; then
+    # Normalize uname names to the architecture names used by Rust targets.
+    case "$ARCH" in
+        arm64) ARCH="aarch64" ;;
+        i386|i486|i586) ARCH="i686" ;;
+        armv7l|armv7hl) ARCH="armv7" ;;
+        riscv64) ARCH="riscv64gc" ;;
+        ppc64le) ARCH="powerpc64le" ;;
+    esac
+
+    LIBC="gnu"
+    if ! getconf GNU_LIBC_VERSION >/dev/null 2>&1; then
+        case "$(ldd --version 2>&1 || true)" in
+            *musl*) LIBC="musl" ;;
+            *)
+                # Minimal musl systems may not provide ldd.
+                for loader in /lib/ld-musl-*.so.1; do
+                    if [ -e "$loader" ]; then LIBC="musl"; break; fi
+                done
+                ;;
+        esac
+    fi
+
     [IF target.x86_64-unknown-linux-gnu]
-    if [ "$ARCH" = "x86_64" ]; then TARGET="x86_64-unknown-linux-gnu"; fi
+    if [ "$ARCH" = "x86_64" ] && [ "$LIBC" = "gnu" ]; then TARGET="x86_64-unknown-linux-gnu"; fi
     [/IF]
     [IF target.aarch64-unknown-linux-gnu]
-    if [ "$ARCH" = "aarch64" ] || [ "$ARCH" = "arm64" ]; then TARGET="aarch64-unknown-linux-gnu"; fi
+    if [ "$ARCH" = "aarch64" ] && [ "$LIBC" = "gnu" ]; then TARGET="aarch64-unknown-linux-gnu"; fi
     [/IF]
     [IF target.i686-unknown-linux-gnu]
-    if [ "$ARCH" = "i686" ]; then TARGET="i686-unknown-linux-gnu"; fi
+    if [ "$ARCH" = "i686" ] && [ "$LIBC" = "gnu" ]; then TARGET="i686-unknown-linux-gnu"; fi
+    [/IF]
+    [IF target.armv7-unknown-linux-gnueabihf]
+    if [ "$ARCH" = "armv7" ] && [ "$LIBC" = "gnu" ]; then TARGET="armv7-unknown-linux-gnueabihf"; fi
+    [/IF]
+    [IF target.riscv64gc-unknown-linux-gnu]
+    if [ "$ARCH" = "riscv64gc" ] && [ "$LIBC" = "gnu" ]; then TARGET="riscv64gc-unknown-linux-gnu"; fi
+    [/IF]
+    [IF target.loongarch64-unknown-linux-gnu]
+    if [ "$ARCH" = "loongarch64" ] && [ "$LIBC" = "gnu" ]; then TARGET="loongarch64-unknown-linux-gnu"; fi
     [/IF]
     [IF target.s390x-unknown-linux-gnu]
-    if [ "$ARCH" = "s390x" ]; then TARGET="s390x-unknown-linux-gnu"; fi
+    if [ "$ARCH" = "s390x" ] && [ "$LIBC" = "gnu" ]; then TARGET="s390x-unknown-linux-gnu"; fi
+    [/IF]
+    [IF target.powerpc64le-unknown-linux-gnu]
+    if [ "$ARCH" = "powerpc64le" ] && [ "$LIBC" = "gnu" ]; then TARGET="powerpc64le-unknown-linux-gnu"; fi
+    [/IF]
+
+    # Prefer GNU builds on glibc; musl builds also serve as a fallback when
+    # the corresponding GNU target is disabled in the release configuration.
+    [IF target.x86_64-unknown-linux-musl]
+    if [ "$ARCH" = "x86_64" ] && [ -z "$TARGET" ]; then TARGET="x86_64-unknown-linux-musl"; fi
+    [/IF]
+    [IF target.aarch64-unknown-linux-musl]
+    if [ "$ARCH" = "aarch64" ] && [ -z "$TARGET" ]; then TARGET="aarch64-unknown-linux-musl"; fi
+    [/IF]
+    [IF target.armv7-unknown-linux-musleabihf]
+    if [ "$ARCH" = "armv7" ] && [ -z "$TARGET" ]; then TARGET="armv7-unknown-linux-musleabihf"; fi
+    [/IF]
+    [IF target.loongarch64-unknown-linux-musl]
+    if [ "$ARCH" = "loongarch64" ] && [ -z "$TARGET" ]; then TARGET="loongarch64-unknown-linux-musl"; fi
     [/IF]
 elif [ "$OS" = "darwin" ]; then
+    # Keep this branch valid when no macOS targets are enabled.
+    :
     [IF target.x86_64-apple-darwin]
     if [ "$ARCH" = "x86_64" ]; then TARGET="x86_64-apple-darwin"; fi
     [/IF]
@@ -46,7 +97,11 @@ else
 fi
 
 if [ -z "$TARGET" ]; then
-    echo "Unsupported architecture: $ARCH"
+    if [ "$OS" = "linux" ]; then
+        echo "No enabled release target for Linux architecture $ARCH with $LIBC libc"
+    else
+        echo "Unsupported architecture: $ARCH"
+    fi
     exit 1
 fi
 
